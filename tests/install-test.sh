@@ -24,6 +24,7 @@ bash "$root/setup.sh" --connect
 cd "$HOME/alsayed-demo"
 team-task doctor
 team-task status
+team-task index | jq -e ".indexed>0" >/dev/null
 test -f "$HOME/.local/share/ai-orchestrator/current/bridge/claude-task.sh"
 test -z "$(git status --porcelain)"
 echo 'PASS fake install'

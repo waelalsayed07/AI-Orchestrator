@@ -19,3 +19,4 @@ PY
 bash setup.sh --test
 bash tests/install-test.sh
 bash tests/runner.sh
+bash tests/memory.sh

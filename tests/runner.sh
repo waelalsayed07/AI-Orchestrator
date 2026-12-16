@@ -13,6 +13,8 @@ cat > "$temp/bin/codex" <<'MOCK'
 #!/usr/bin/env python3
 import sys,json,pathlib,os
 spec=sys.stdin.read()
+assert "DecimalPolicy42" in spec
+if "workspace-write" not in sys.argv: assert "snapshot_base_commit" in spec and "git diff HEAD" in spec
 if 'workspace-write' in sys.argv:
     assert 'VERIFY: delegated' in spec
     with open('Calculator.cs','a') as f: f.write('// writer change\n')
@@ -25,6 +27,7 @@ MOCK
 cat > "$temp/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
+[[ "$2" == *"DecimalPolicy42"* ]]
 case "$2" in
   REVIEW*)
     printf '%s' "$2" > "$EVIDENCE/review"
@@ -62,8 +65,10 @@ build(){
   "$team" build $'Keep all tests.\nAdd a comment.' --test dotnet --writer "$1" --scope Calculator.cs --mode "$2" > "$temp/out"
 }
 run_path(){ sed -n 's/^Private run: //p' "$temp/out"; }
+"$team" remember "DecimalPolicy42" --scope Calculator.cs
 build codex economy
 original=$(run_path)
+jq -e '.review_reference=="HEAD" and .snapshot_base_commit!=.original_base_commit and .original_base_commit==.base and (.decision_ids|length)==1' "$original/handoff.json" >/dev/null
 jq -e '.runner.passed==6 and .runner.status=="PASSED" and .writer_report.checks[0].exit_code==1 and (.summary|endswith("socket blocked"))' "$original/handoff.json" >/dev/null
 "$team" review "${original##*/}" > "$temp/out"
 grep -Fq 'Warning: VSTest socket blocked' "$temp/review"
