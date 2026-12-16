@@ -58,14 +58,14 @@ if [[ -L "$link" && $(readlink "$link") == "$old" ]]; then
 elif [[ -e "$link" || -L "$link" ]]; then
   [[ -L "$link" && $(readlink "$link") == "$dst/current/bin/team-task" ]] || { echo "Refusing to replace an unrelated $link"; exit 1; }
 fi
-version=$(jq -er .version plugin/plugin.json)
+version=$(python3 bin/team-task --version | cut -d" " -f2)
 ver=$(mktemp -d "$dst/$version-XXXXXXXX")
 cp -R bin plugin bridge LICENSE "$ver/"
 chmod u+x "$ver/bin/team-task"
 installed=$(agy plugin list)
 listed(){ grep -Eq '^[[:space:]]*(-[[:space:]]+)?ai-orchestrator([[:space:]]|$)' <<< "$1"; }
 if listed "$installed"; then
-  echo 'Existing plugin retained. For an upgrade, follow README.md.'
+  echo 'Existing plugin retained. Updating the team-task runner.'
 else
   agy plugin install "$ver/plugin"
 fi

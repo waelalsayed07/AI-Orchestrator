@@ -18,3 +18,4 @@ print('PASS manifest and 12 skill descriptors')
 PY
 bash setup.sh --test
 bash tests/install-test.sh
+bash tests/runner.sh

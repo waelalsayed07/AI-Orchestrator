@@ -59,7 +59,7 @@ latest(){ sed -n 's/^Private run: //p' "$work/result" | head -1; }
 blocked(){ if "$@" > "$work/denied" 2>&1; then echo "Expected failure $*"; exit 1; fi; }
 "$task" doctor
 "$task" map "describe"
-"$task" debate "compare"
+"$task" debate $'compare\ntwo options'
 "$task" teach "explain"
 for writer in codex claude; do
   build "$writer" learning > "$work/result" || { cat "$work/result"; exit 1; }
@@ -90,6 +90,8 @@ rm unsaved
 "$task" usage > /dev/null
 (
   flock -n 9
+  "$task" status >/dev/null
+  "$task" usage >/dev/null
   blocked "$task" map test
 ) 9>.git/alsayed/lock
 test -z "$(git status --porcelain)"

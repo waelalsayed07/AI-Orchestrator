@@ -18,6 +18,7 @@ jobs:
       - name: C# calculator and offline restore
         run: |
           bash demo-dotnet.sh "$RUNNER_TEMP/calculator"
+          REAL_DOTNET=1 bash tests/runner.sh "$RUNNER_TEMP/calculator"
           cd "$RUNNER_TEMP/calculator"
           git clone --local . ../snapshot
           cd ../snapshot

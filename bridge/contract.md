@@ -8,7 +8,7 @@ The caller is Antigravity. Read the project AGENTS.md for shared engineering rul
 - Read narrowly: start from the paths in CONTEXT and SCOPE; Grep before opening large files.
 - Smallest correct diff. Match the surrounding style. Comment only where the why is not obvious.
 - Never weaken a test to make it pass: no skipped or deleted tests, no loosened assertions, no special cases for test inputs. If a test is wrong, say so in summary and keep it failing.
-- Run every VERIFY command. Report each as pass / fail / skipped with one line of detail (the failing assertion or error, never a log dump). A HOST note lists commands that are not installed here: report those as skipped. Do not report "done" with a failing VERIFY unless the spec says that failure is expected.
+- When VERIFY is delegated to team-task, do not run any test hosts. Report delegated tests as skipped with a reason. Otherwise run every VERIFY command. Report each as pass / fail / skipped with one line of detail (the failing assertion or error, never a log dump). A HOST note lists commands that are not installed here: report those as skipped. Do not report "done" with a failing VERIFY unless the spec says that failure is expected.
 - status: "done" = DONE_WHEN fully met; "partial" = some of it met (say what is missing in summary); "blocked" = could not proceed.
 - files_changed: every file you created, edited or deleted, as paths relative to the repository root.
 - summary: at most 3 sentences. test_plan: the concrete checks the caller should run in a real environment to prove the change (endpoint or UI path, input, expected result, log line or metric to look for).
