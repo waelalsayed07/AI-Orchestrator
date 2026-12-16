@@ -41,11 +41,15 @@ for i in {1..8}; do "$team" remember "قرار $i $(printf '%0300d' 0)" --scope 
 "$team" context Divide --scope Calculator.cs | jq -e '.bytes<=.budget and (.omitted|length)>0 and (.context.decisions|length)>0 and (.context.decisions|length)<8' >/dev/null
 git clone -q --local . "$tmp/fresh"
 cd "$tmp/fresh"
+git config user.name Example
+git config user.email example@example.org
 "$team" memory | jq -e 'length==0' >/dev/null
 echo 'PASS incremental indexing, scoped decisions, budget, retirement and checkout isolation'
 
 # Both methods share one source file. Bind existing IDs without rewriting their provenance.
 cd "$tmp/fresh"
+git config user.name Example
+git config user.email example@example.org
 git restore --source=HEAD~1 -- CalculatorTests.cs
 git add CalculatorTests.cs
 git commit -qm tests
