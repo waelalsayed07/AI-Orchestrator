@@ -45,22 +45,47 @@ agy plugin validate "$PWD/plugin"
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/ai-orchestrator"
 dst="$HOME/.local/share/ai-orchestrator"
 link="$HOME/.local/bin/team-task"
-if [[ -e "$link" || -L "$link" ]]; then
+legacy="$HOME/.local/share/alsayed-orchestrator"
+old="$legacy/current/bin/team-task"
+migrate=0
+if [[ -L "$link" && $(readlink "$link") == "$old" ]]; then
+  prior=$(readlink -e "$legacy/current") || exit 1
+  [[ -L "$legacy/current" && ${prior%/*} == "$legacy" && -O "$prior" &&
+     -x "$old" && ! -L "$old" && $(readlink -e "$old") == "$prior/bin/team-task" ]] &&
+    jq -e '.name == "alsayed-orchestrator" and (.version=="0.1.0" or .version=="0.1.1")' "$prior/plugin/plugin.json" >/dev/null ||
+    { echo 'Unrecognized legacy installation. Nothing replaced.' >&2; exit 1; }
+  migrate=1
+elif [[ -e "$link" || -L "$link" ]]; then
   [[ -L "$link" && $(readlink "$link") == "$dst/current/bin/team-task" ]] || { echo "Refusing to replace an unrelated $link"; exit 1; }
 fi
-ver=$(mktemp -d "$dst/0.1.2-XXXXXXXX")
-
-cp -R bin plugin "$ver/"
-cp -R bridge "$ver/"
-cp LICENSE "$ver/"
+version=$(jq -er .version plugin/plugin.json)
+ver=$(mktemp -d "$dst/$version-XXXXXXXX")
+cp -R bin plugin bridge LICENSE "$ver/"
 chmod u+x "$ver/bin/team-task"
-if agy plugin list | grep -F 'ai-orchestrator' >/dev/null; then
+installed=$(agy plugin list)
+listed(){ grep -Eq '^[[:space:]]*(-[[:space:]]+)?ai-orchestrator([[:space:]]|$)' <<< "$1"; }
+if listed "$installed"; then
   echo 'Existing plugin retained. For an upgrade, follow README.md.'
 else
   agy plugin install "$ver/plugin"
 fi
+if ((migrate)); then
+  # Leave the legacy plugin registered until the operator verifies the new one.
+  # Check the new executable directly before moving the user's command.
+  ln -s "$old" "$ver/previous-team-task"
+  echo "Legacy runner preserved at $ver/previous-team-task"
+  "$ver/bin/team-task" doctor
+  after=$(agy plugin list)
+  grep -Eq '^[[:space:]]*-[[:space:]]+ai-orchestrator \(enabled,' <<< "$after" ||
+    { echo 'New plugin not enabled. Old runner retained.' >&2; exit 1; }
+  [[ $(readlink "$link") == "$old" ]] || exit 1
+fi
 ln -sfnT "$ver" "$dst/current"
 ln -sfnT "$dst/current/bin/team-task" "$link"
+if ((migrate)); then
+  echo 'Migrated. Verify agy plugin list before removing only alsayed-orchestrator.'
+  if [[ $1 == --install ]]; then exit 0; fi
+fi
 if [[ $1 == --connect ]]; then
   demo="$HOME/alsayed-demo"
   if [[ ! -e "$demo" && ! -L "$demo" ]]; then

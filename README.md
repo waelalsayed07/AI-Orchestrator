@@ -54,6 +54,36 @@ bash setup.sh --connect
 
 لو أداة مسجّلة دخول بالفعل، السكربت بيسيبها زي ما هي. اختار بنفسك الحساب المقصود وتأكد إنك مخوّل باستخدامه. ما تبعتش أي رمز أو صورة شاشة فيها روابط الدخول لأي مساعد. لو فشل اختبار صلاحية بأداة قديمة راجع إصدارها. أعد تشغيل --connect بعد حل المشكلة. لو مدير النظام منع وسيلة دخول التزم بالإعدادات المسموحة.
 
+### الترقية من alsayed-orchestrator 0.1.0 أو 0.1.1
+
+من جذر مستودع AI-Orchestrator وبنفس حساب Linux شغّل الأوامر دي. اقفل أي مهمة شغالة قبل التبديل.
+
+```bash
+git pull --ff-only
+bash setup.sh --install
+readlink -f "$HOME/.local/bin/team-task"
+team-task doctor
+agy plugin list
+```
+
+المثبّت بيتعرف على الرابط القديم المطابق وملف تعريف الإضافة. بيفحص المشغّل الجديد قبل تبديل الرابط. لو فشل الفحص الرابط القديم بيفضل في مكانه، وممكن تحتاج تراجع تسجيل الإضافة الجديدة في agy plugin list. ما تمسحش أي رابط غير معروف.
+
+بعد ظهور مسار ai-orchestrator الجديد وحالة enabled للإضافة الجديدة، شيل تسجيل النسخة القديمة فقط لتجنب تكرار الأوامر.
+
+```bash
+agy plugin uninstall alsayed-orchestrator
+agy plugin list
+```
+
+احتفظ بمجلد النسخة القديمة. لو احتجت ترجع بعد الترقية مباشرة، وقبل أي تحديث تاني، تأكد من وجود النسخة القديمة. لو شلت تسجيلها أعد تثبيتها بالأمر الأول. نفّذ الأمر الثاني بعد التأكد إن القديمة مفعلة وإن الرابط الحالي تابع للمشروع. أزل تسجيل ai-orchestrator فقط بعد التحقق من الرجوع.
+
+```bash
+agy plugin install "$HOME/.local/share/alsayed-orchestrator/current/plugin"
+backup="$HOME/.local/share/ai-orchestrator/current/previous-team-task" && test -x "$backup" && test "$(readlink "$HOME/.local/bin/team-task")" = "$HOME/.local/share/ai-orchestrator/current/bin/team-task" && ln -sfnT "$(readlink "$backup")" "$HOME/.local/bin/team-task"
+team-task doctor
+agy plugin list
+```
+
 ## ٣. تجربة الحاسبة بلغة C#
 
 بعد تثبيت الإضافة شغّل الأوامر التالية من جذر الحزمة. كل شخص يستخدم حساباته الخاصة. السكربت بيختار SDK 10 أو 8 حسب المتاح وبيعمل مستودع Git محلي جديد. أول restore محتاج اتصال بمصدر NuGet. لو المجلد موجود اختار مسار جديد كأول وسيط للسكربت. في حالة فشل الشبكة بعد إنشاء المشروع شغّل dotnet restore ثم dotnet test داخل مجلد المثال بعد إصلاح الاتصال.
