@@ -43,3 +43,26 @@ git clone -q --local . "$tmp/fresh"
 cd "$tmp/fresh"
 "$team" memory | jq -e 'length==0' >/dev/null
 echo 'PASS incremental indexing, scoped decisions, budget, retirement and checkout isolation'
+
+# Both methods share one source file. Bind existing IDs without rewriting their provenance.
+cd "$tmp/fresh"
+git restore --source=HEAD~1 -- CalculatorTests.cs
+git add CalculatorTests.cs
+git commit -qm tests
+"$team" remember "Always calculate in decimal." --scope Calculator.cs
+"$team" remember "Divide implementation uses decimal." --scope Calculator.cs
+id=$("$team" memory | jq -r '.[1].id')
+if "$team" bind "$id" --symbol Missing 2>/dev/null; then exit 1; fi
+"$team" bind "$id" --symbol Divide
+"$team" remember "Multiply implementation uses decimal." --symbol Multiply --scope Calculator.cs
+"$team" remember "Preserve existing tests." --scope CalculatorTests.cs
+"$team" context "Explain Divide implementation" --scope Calculator.cs | jq -e --arg id "$id" '
+  (.context.decisions|length)==2 and .context.decisions[0].id==$id and .context.decisions[0].symbol=="Divide"' >/dev/null
+"$team" context "Explain Multiply implementation" | jq -e '
+  (.context.decisions|length)==2 and .context.decisions[0].symbol=="Multiply"' >/dev/null
+"$team" context "Divide and Multiply" | jq -e '(.context.decisions|length)==3' >/dev/null
+"$team" context "How should we write unit tests?" | jq -e '.context.files[0].path=="CalculatorTests.cs"' >/dev/null
+echo '// edit' >> Calculator.cs
+git commit -qam changed
+if "$team" bind "$id" --symbol Divide 2>/dev/null; then exit 1; fi
+echo 'PASS symbol binding, shared file policy, multiple methods and test file selection'

@@ -5,7 +5,7 @@ import re
 import uuid
 from pathlib import Path
 
-ACTIONS = ('index', 'context', 'remember', 'memory', 'retire')
+ACTIONS = ('index', 'context', 'remember', 'memory', 'retire', 'bind')
 MAX_FILE = 512 * 1024
 EXTENSIONS = {'.cs', '.csproj', '.sln', '.slnx', '.py', '.ts', '.tsx', '.js', '.jsx',
               '.go', '.java', '.rs', '.fs', '.vb', '.md', '.sql'}
@@ -88,40 +88,66 @@ def terms(text):
     return {w for w in re.findall(r'[^\W_]+',text.casefold()) if len(w)>1} - {'cs','py','md','ts','js','use','and','the','for','in','this','with','في','من','على'}
 
 
+def identifiers(text):
+    return set(re.findall(r'\w+', text.casefold()))
+
+
+def validate_symbol(symbol,sources,files):
+    if len(sources)!=1 or not any(x[0]==symbol for x in files[next(iter(sources))]['symbols']):
+        raise ValueError('Use one indexed file and an exact symbol from that file.')
+
+
 def choose(files, rows, query, scope, limit):
     words = terms(query)
+    ids = identifiers(query)
     selected = set(scope)
-    candidates = []
-    for name,info in files.items():
-        matches = sorted(info['symbols'], key=lambda x: -len(terms(x[0]) & words))
-        score = (100 if name in selected else 0) + 5*len(terms(name)&words)
-        score += 15*any(x[0].casefold() in words for x in matches)
-        score += min(10,sum(1 for x in matches if terms(x[0]) & words))
-        if name == 'AGENTS.md' or name.endswith('.csproj'):
-            score += 1
-        if score:
-            candidates.append((-score,name,matches))
-    # Prefer scoped decisions over unrelated keyword matches. Never inject stale entries.
     decisions = []
+    # Keep file-wide policies. A method-specific rule needs a match when
+    # another symbol from that file is explicitly requested.
     for row in reversed(rows):
         if classify(row, files) != 'ACTIVE':
             continue
         sources = set(row['sources'])
+        bound = row.get('symbol')
+        named = {x[0].casefold() for s in sources for x in files[s]['symbols']
+                 if x[0].casefold() in ids and x[0].casefold()!=Path(s).stem.casefold()}
+        hit = bool(bound and bound.casefold() in ids)
+        if bound and named and not hit:
+            continue
         score = 100*bool(selected & sources) + len(words & terms(row['text']+' '+' '.join(sources)))
-        score += 5*sum(1 for s in sources if any(x[0].casefold() in words for x in files[s]['symbols']))
+        score += 5*bool(named) + 200*hit
         if score:
-            decisions.append((score,dict(id=row['id'],text=row['text'],files=sorted(sources))))
+            entry=dict(id=row['id'],text=row['text'],files=sorted(sources))
+            if bound:
+                entry['symbol']=bound
+            decisions.append((score,entry))
     context = {'decisions':[], 'files':[]}
     for _, decision in sorted(decisions, key=lambda x:-x[0]):
         context['decisions'].append(decision)
         if len(dump(context).encode()) > limit:
             context['decisions'].pop()
-    for _, name, matches in sorted(candidates)[:10]:
+    # Reserve room for paths before filling symbol lists. A matched decision
+    # is evidence for its own source path even if the query omits the filename.
+    relevant = {name for d in context['decisions'] for name in d['files']}
+    candidates = []
+    for name,info in files.items():
+        matches = sorted(info['symbols'], key=lambda x: (x[0].casefold() not in ids,-len(terms(x[0]) & words)))
+        score = 100*(name in selected) + 30*(name in relevant) + 5*len(terms(name)&words)
+        score += 15*any(x[0].casefold() in ids for x in matches)
+        score += min(10,sum(1 for x in matches if terms(x[0]) & words))
+        if name == 'AGENTS.md' or name.endswith('.csproj'):
+            score += 1
+        if score:
+            candidates.append((-score,name,matches))
+    slots=[]
+    for _,name,matches in sorted(candidates)[:10]:
         entry={'path':name,'symbols':[]}
         context['files'].append(entry)
         if len(dump(context).encode()) > limit:
             context['files'].pop()
             continue
+        slots.append((entry,matches))
+    for entry,matches in slots:
         for symbol in matches[:6]:
             entry['symbols'].append(symbol)
             if len(dump(context).encode()) > limit:
@@ -142,13 +168,27 @@ def prepare(a,root,db,head,git,blocked,write,query,scope,limit=BUDGET):
         if not (text and len(text.encode())<=800 and scope and all(x in files for x in scope)):
             raise ValueError('Give a decision up to 800 UTF-8 bytes and --scope with indexed file paths.')
         sources={name:files[name]['blob'] for name in scope}
-        if any(row['text']==text and row['sources']==sources and not row.get('retired') for row in rows):
+        if a.symbol is not None:
+            validate_symbol(a.symbol,sources,files)
+        if any(row.get('symbol')==a.symbol and row['text']==text and row['sources']==sources and not row.get('retired') for row in rows):
             raise ValueError('Decision already recorded')
         row=dict(id=uuid.uuid4().hex[:12],text=text,sources=sources,base=head)
+        if a.symbol:
+            row['symbol']=a.symbol
         if len(dump(dict(id=row['id'],text=text,files=sorted(sources))).encode())>1100:
             raise ValueError('Decision scope too large. Use fewer files.')
         write(path,rows+[row])
         print('ACTIVE',row['id'],text)
+    elif a.action=='bind':
+        row=next((r for r in rows if r['id']==a.task),None)
+        if not row or classify(row,files)!='ACTIVE':
+            raise ValueError('An ACTIVE decision ID is required')
+        if a.symbol is None or scope:
+            raise ValueError('Use bind ID --symbol NAME. Original scope is retained.')
+        validate_symbol(a.symbol,row['sources'],files)
+        row['symbol']=a.symbol
+        write(path,rows)
+        print('BOUND',row['id'],a.symbol)
     elif a.action=='retire':
         row=next((r for r in rows if r['id']==a.task),None)
         if not row:

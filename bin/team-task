@@ -5,7 +5,7 @@ from pathlib import Path
 
 os.umask(0o077)
 os.environ["DOTNET_CLI_UI_LANGUAGE"]="en"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 sys.dont_write_bytecode = True
 import project_memory as memory
 BASE = Path(__file__).resolve().parents[1]
@@ -210,10 +210,13 @@ def main():
     parser.add_argument('action',choices=['doctor','status','ask','map','teach','debate','review','build','apply','usage',*memory.ACTIONS])
     parser.add_argument('task',nargs='?',default='')
     parser.add_argument('--writer',choices=['codex','claude'],default='codex')
+    parser.add_argument('--symbol',help='exact indexed symbol for remember or bind')
     parser.add_argument('--scope',nargs='+',default=[])
     parser.add_argument('--test',choices=TESTS)
     parser.add_argument('--mode',choices=['team','economy','learning'],default='team')
     a=parser.parse_args()
+    if a.symbol is not None and a.action not in ('remember','bind'):
+        parser.error('--symbol is for remember or bind')
     if a.action=='doctor': return doctor()
     db=checkroot()
     if a.action in ('status','usage'):
