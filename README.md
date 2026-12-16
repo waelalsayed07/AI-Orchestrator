@@ -1,2 +1,161 @@
 # AI-Orchestrator
-Antigravity plugin for Codex and Claude Code with scoped changes, automated tests, cross-review and a C# calculator demo.
+
+[![Verify](https://github.com/waelalsayed07/AI-Orchestrator/actions/workflows/check.yml/badge.svg)](https://github.com/waelalsayed07/AI-Orchestrator/actions/workflows/check.yml) · [MIT](LICENSE) · [C# example](examples/dotnet) · [12 skills](plugin/skills)
+
+An Antigravity plugin and Linux CLI for pair programming with Codex and Claude Code. One agent edits a temporary Git snapshot, tests run locally, and the other agent reviews the patch. You decide whether to apply it.
+
+## ابدأ هنا
+
+الإضافة بتشتغل على Linux. لو بتستخدم Windows مع Remote-SSH نفّذ الأوامر على السيرفر بحساب تطوير عادي. كل شخص بيسجل بحساباته الخاصة. مش محتاج بيانات صاحب المشروع. اختبارات المحاكاة مجانية، أما الطلبات الحية فبتستخدم حصة الحساب أو الفوترة المفعّلة عندك.
+
+### 1. نزّل المشروع واختبره
+
+على Ubuntu ثبّت المتطلبات الناقصة من حساب الإدارة. حزمة SDK مطلوبة لمثال C# فقط. راجع [دليل Microsoft](https://learn.microsoft.com/dotnet/core/install/linux-ubuntu-install) لو الحزمة مش متاحة على إصدارك.
+
+```bash
+sudo apt-get update && sudo apt-get install -y git jq python3 curl tar util-linux
+sudo apt-get install -y dotnet-sdk-10.0
+```
+
+ارجع لحساب التطوير. راجع السكربتات قبل تشغيلها. استخدم جهاز أو بيئة تطوير معزولة عن الإنتاج والأسرار.
+
+```bash
+git clone https://github.com/waelalsayed07/AI-Orchestrator.git
+cd AI-Orchestrator
+bash tests/check.sh
+```
+
+المتوقع ظهور PASS لفحص ملفات الإضافة، واختبارات توزيع الأدوار، ومحاكاة التثبيت. المحاكاة لا تتحقق من الحسابات الحقيقية.
+
+### 2. اختار طريقة تثبيت واحدة
+
+لو عندك agy وcodex وclaude مثبتين ومسجل دخول، استخدم المسار ده. بيشغّل agy plugin validate وبيثبت الإضافة للمستخدم الحالي فقط.
+
+```bash
+bash setup.sh --install
+export PATH="$HOME/.local/bin:$PATH"
+team-task doctor
+agy plugin list
+```
+
+لو بتبدأ من الصفر، راجع setup.sh ثم شغّل الأمر التالي بدل --install. بيحمّل أدوات CLI الناقصة من مواقعها، وبيطلب تسجيل الدخول، وبينشئ مثال Python اختياريًا عند عدم وجود مجلده. لا تشغّله باستخدام sudo.
+
+```bash
+bash setup.sh --connect
+```
+
+النتيجة المطلوبة signed-in لكل أداة وplugin listed. لو ظهر check-install قبل التثبيت فده متوقع. لو ظهر بعده افحص agy plugin list وتأكد إنك بنفس المستخدم. تثبيت الإضافة في CLI على السيرفر لا يضمن ظهورها في واجهة سطح المكتب المحلية. جرّب agy على السيرفر من جذر المشروع. الأمر team-task يشتغل مباشرة من Bash كمان.
+
+| الحساب | طريقة الربط لو احتجت تعملها يدوي | فحصه |
+|---|---|---|
+| OpenAI / ChatGPT | `codex login --device-auth` افتح الرابط الرسمي على اللابتوب وأدخل الكود هناك. لو الخيار معطل فعّل Device code login في إعدادات الأمان لو حسابك بيدعمها | `codex login status` |
+| Anthropic / Claude | `claude auth login` افتح الرابط اللي هيظهر لك بنفس حساب Claude اللي عايز تستخدمه وأكمل التفويض | `claude auth status --text` |
+| Google / Antigravity | `agy login --no-browser` افتح الرابط وسجّل بحساب Google وارجع أدخل كود التفويض في التيرمينال نفسه | `agy login --status` |
+
+لو أداة مسجّلة دخول بالفعل، السكربت بيسيبها زي ما هي. اختار بنفسك الحساب المقصود وتأكد إنك مخوّل باستخدامه. ما تبعتش أي رمز أو صورة شاشة فيها روابط الدخول لأي مساعد. لو فشل اختبار صلاحية بأداة قديمة راجع إصدارها. أعد تشغيل --connect بعد حل المشكلة. لو مدير النظام منع وسيلة دخول التزم بالإعدادات المسموحة.
+
+## ٣. تجربة الحاسبة بلغة C#
+
+بعد تثبيت الإضافة شغّل الأوامر التالية من جذر الحزمة. كل شخص يستخدم حساباته الخاصة. السكربت بيختار SDK 10 أو 8 حسب المتاح وبيعمل مستودع Git محلي جديد. أول restore محتاج اتصال بمصدر NuGet. لو المجلد موجود اختار مسار جديد كأول وسيط للسكربت. في حالة فشل الشبكة بعد إنشاء المشروع شغّل dotnet restore ثم dotnet test داخل مجلد المثال بعد إصلاح الاتصال.
+
+```bash
+bash demo-dotnet.sh
+cd "$HOME/alsayed-dotnet-demo"
+team-task build "Add decimal Power(decimal value, int exponent) for nonnegative exponents. Zero exponent returns 1. Reject negative exponents with ArgumentOutOfRangeException. Add xUnit tests and preserve existing tests." --writer codex --test dotnet --mode team --scope Calculator.cs CalculatorTests.cs
+```
+
+راجع نتيجة الاختبارات والتعديلات قبل التطبيق. للتجربة من شات Antigravity افتح agy في نفس مجلد الحاسبة وجرّب الأمر التالي بدل أمر البناء السابق.
+
+```text
+/team-build Use Codex as writer and Claude as reviewer. Add Power with nonnegative integer exponent and xUnit tests. Only Calculator.cs and CalculatorTests.cs. Use dotnet in team mode. Do not apply.
+```
+
+### مراجعة النتيجة
+
+داخل مجلد المشروع، استخدم الأوامر التالية لعرض حالة المهمة. استبدل RUN_ID بالرقم اللي ظهر بعد REVIEWED. راجع change.patch وtests.log في مجلد Private run قبل التطبيق.
+
+```bash
+team-task status
+team-task usage
+cat ".git/alsayed/RUN_ID/change.patch"
+cat ".git/alsayed/RUN_ID/tests.log"
+```
+
+لو موافق، طبّق التغيير محليًا وراجع الفرق. التطبيق لا يعمل commit أو push. لو عملت review منفصل، راجع tests.log في مجلد المهمة الأصلية.
+
+```bash
+team-task apply RUN_ID
+git diff
+git status --short
+dotnet test --no-restore
+```
+
+## تجربة Python الاختيارية بعد تشغيل --connect
+
+أول تجربة من شات Antigravity داخل مجلد المثال. كل سطر طلب مستقل. أول سطر بيفحص الحالة وباقي الأسطر ممكن تستهلك من حساباتك.
+
+```text
+/team-status
+/codex-ask Explain calc.py in Egyptian Arabic without making changes.
+/ai-debate How should we test adding a negative number in this module?
+/team-build Use Claude as writer and Codex as reviewer. Add subtract(a,b) in calc.py and a test in test_calc.py. Preserve existing tests. Use python in team mode. Do not apply.
+```
+
+لو الأوامر متشابهة اختَر AI-Orchestrator من قائمة /. لو شات الـIDE مش شايف الإضافة على السيرفر، استخدم agy من السيرفر نفسه وتحقق من `agy plugin list`. تسجيل دخول Google محلي على جهاز Windows ممكن يختلف عن حساب agy على السيرفر.
+
+لتجربة الاتجاه العكسي من التيرمينال داخل المثال شغّل الأمر ده. ده تشغيل حي مستقل وتقدر تأجله لتقليل الاستهلاك.
+
+```bash
+team-task build "Add multiply(a,b) and a passing unit test. Preserve existing tests." --writer codex --test python --mode team --scope calc.py test_calc.py
+```
+
+ده بيخلّي Codex يكتب، والبرنامج يشغّل الاختبار ثم Claude يراجع. الناتج المطلوب REVIEWED ورقم المهمة. مفيش تغيير تلقائي في شجرة المشروع. راجع ملف change.patch في مسار Private run المطبوع. لو راضي عن التغيير استخدم `team-task apply RUN_ID` مع استبدال RUN_ID برقم المهمة الفعلي. ده يطبّق التعديلات محليًا فقط بعد فحص البصمة ونسخة الأساس. استخدم `git diff` و`git status --short` لمراجعة الملفات. الملفات الجديدة غير المضافة مش بتظهر في git diff. قبل مهمة جديدة لازم تخلّص مراجعة أي تغييرات سابقة وتبدأ من نسخة نظيفة. تطبيق Patch واحد قد يجعل أي اقتراح مبني على النسخة القديمة غير صالح.
+
+## ٤. أوامر الاستخدام
+
+| الأمر داخل Antigravity | سلوكه |
+|---|---|
+| /team-status | حالة الربط وأحدث المهام |
+| /team-map | خريطة كود مصرح به مع أدلة من الملفات بدون تشغيل التطبيق |
+| /codex-ask | سؤال عن الكود |
+| /codex-architect | مقارنة حلول التصميم |
+| /codex-teacher | شرح بالمصري وربط بـC# |
+| /ai-debate | رأيين مستقلين وبعدهم Antigravity يلخّص الاختلافات |
+| /team-build | Antigravity يحدد منفذ واحد ومراجع مختلف بترتيب واضح |
+| /codex-build | Codex ينفذ وClaude يراجع في وضع الفريق |
+| /codex-review | مراجعة Codex لتغيير نفذه Claude من خلال team-task |
+| /team-review | مراجعة اقتراح محفوظ عن طريق المراجع المقابل |
+| /team-apply | تطبيق اقتراح تمت مراجعته بطلب صريح |
+| /team-usage | مؤشرات استهلاك آخر ١٢ مهمة في النسخة الحالية |
+
+الوضع team فيه منفّذ ومراجع مختلف. الوضع economy بيشغّل المنفذ والاختبارات وبيقف عند TESTED. استخدم `team-task review RUN_ID` عشان تتم المراجعة وتاخد رقم جديد قبل التطبيق. وضع learning بيضيف شرح من المراجع بعد الموافقة. أوقفنا إعادة المحاولة التلقائية عند فشل الحساب أو رفض التغيير عشان التكلفة تبقى واضحة. ما فيش تحويل تلقائي بين مزودي الخدمة.
+
+## ٥. فصل المشاريع والذاكرة
+
+ابدأ كل مشروع بمستودع Git منفصل ونسخة أساس محلية نظيفة. لو المشروع جديد لازم تعمل أول نسخة Git فيها تعليمات المشروع وأبسط كود واختبار. ما تشغّلش الأمر على مجلد كل المشاريع مرة واحدة. راجع examples/AGENTS.md وخد منه قواعد الفريق المناسبة وادمجها مع تعليمات المشروع بدون استبدالها. وثّق قرارات التصميم المهمة في docs/DECISIONS.md وحدّثها كجزء من مراجعة الكود.
+
+الأدوات بتستلم لقطة من الملفات المتتبعة في Git بدون التاريخ. بنستبعد ملفات معروفة زي .env وملفات المفاتيح وبعض صيغ الصور والإعدادات والروابط الرمزية والـsubmodules. الفلتر مش ماسح أسرار. ملفات زي appsettings.json ممكن يكون فيها أسرار. استخدم نسخة منقّحة ومصرح بمشاركتها مع خدمات الذكاء الاصطناعي. المجلد المؤقت مش عزل أمني لنظام Linux، وممكن للأدوات والاختبارات الوصول لصلاحيات مستخدم التشغيل. كل مستخدم لازم يتأكد من سلامة الكود والأدوات والإضافات قبل تشغيلها. لا تستخدم وضع البناء على كود غير موثوق.
+
+بيحفظ البرنامج سجل مستقل داخل مسار Git الخاص بكل checkout تحت alsayed. اعرف المسار من `team-task status`. ملف state.json يسجل الحالة، وhandoff.json ينقل ملخص المنفذ والملفات والفحص للمراجع. أحدث مهمة وجزء من ملخصها مع رقم الأساس يتنقلوا للسياق التالي. للقرارات المحلية الاختيارية استخدم knowledge.md في مسار السجل، أول ٦٠٠ حرف منه بيدخلوا مع كل مهمة. مفيش مزامنة تلقائية مع محادثات ChatGPT. السجل محلي وممكن يحتوي كود ونتائج خاصة. حدّد سياسة احتفاظ مناسبة. القفل يمنع عمليتين عن طريق team-task في نفس checkout. لا يحمي من محرر خارجي أو نسخة منفصلة.
+
+## ٦. القيود والتشخيص
+
+- اختبارات بايثون بتستخدم unittest discovery من جذر المشروع. وضع make يعتمد على نتيجة make test. تجربة dotnet تحتاج SDK ومشروع أو Solution واضح في الجذر وNuGet cache جاهز، ومجلدات bin وobj مستبعدة في .gitignore. بتعمل restore من الكاش المحلي ثم اختبار بدون restore، وبتتحقق من ملخص اختبار باللغة الإنجليزية. الـSDK والأدوات الإضافية مش مرفقة. مشاريع .NET الخاصة ممكن تحتاج تعديل المشغّل حسب الـfeed والـtest runner.
+- النطاق أسماء ملفات محددة، بدون مسافات في الإصدار ده. حجم الاقتراح أقل من ٢ ميجابايت ونصي. لا يوجد نشر تلقائي. الفحص يحمي الملفات في الـpatch، ولا يضمن صحة جميع التغييرات أو يمنع آثار تشغيل اختبار على النظام. استخدم بيئة معزولة لو فيه كود مش موثوق.
+- عند BLOCKED راجع ملفات السجل محليًا. لا تنسخ سجلات كاملة فيها بيانات خاصة. لو ظهرت مشكلة صلاحيات أو Sandbox ما تعطلش الحماية، استخدم بيئة متوافقة. لو حصل تعليق فالحد الزمني لاستدعاء كل مزود ١٠ دقائق. للمراجعة شغّل `team-task usage` لعرض بيانات الاستهلاك اللي رجعت من الأدوات.
+- المثبّت بينشئ إصدار جديد تحت ~/.local/share/ai-orchestrator ووصلة ~/.local/bin/team-task. لو الإضافة مسجلة بالفعل، بيترك ملف تعريف Antigravity كما هو. لتحديث أوامر الـPlugin فقط بعد مراجعة النسخة شغّل `agy plugin uninstall ai-orchestrator` ثم `bash setup.sh --install` من مجلد النسخة الجديدة. ده مستقل عن الإضافة الأصلية وحساباتك. البرنامج لا يحذف أي إصدارات سابقة تلقائيًا.
+
+## مصادر رسمية
+
+- [OpenAI Codex authentication](https://developers.openai.com/codex/auth)
+- [Codex non-interactive usage](https://developers.openai.com/codex/noninteractive/)
+- [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)
+- [Antigravity CLI](https://antigravity.google/docs/cli/reference/)
+- [Antigravity plugin guide](https://antigravity.google/docs/build-plugins/)
+
+
+## Attribution
+
+The Claude bridge adapts [OsamaM0/antigravity-claude-remote-server](https://github.com/OsamaM0/antigravity-claude-remote-server/tree/07366da649e53f88be6b0850ddf1c05bc0d3140f). The original MIT license is retained. The upstream directory is a reference copy. Use the top-level setup.sh for AI-Orchestrator. The original claude-task installation is independent.
+
+This plugin runs inside Antigravity and calls Codex CLI. It does not register slash commands inside Codex itself.

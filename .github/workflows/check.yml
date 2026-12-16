@@ -1,0 +1,26 @@
+name: Verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Plugin, offline orchestration and mock installation
+        run: bash tests/check.sh
+      - name: C# calculator and offline restore
+        run: |
+          bash demo-dotnet.sh "$RUNNER_TEMP/calculator"
+          cd "$RUNNER_TEMP/calculator"
+          git clone --local . ../snapshot
+          cd ../snapshot
+          dotnet restore --source "${NUGET_PACKAGES:-$HOME/.nuget/packages}" -p:NuGetAudit=false
+          dotnet test --no-restore
+          test -z "$(git status --porcelain)"

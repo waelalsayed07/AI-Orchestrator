@@ -1,0 +1,14 @@
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.log
+*.jsonl
+.agents/
+.claude/
+.codex/
+.gemini/
+__pycache__/
+examples/dotnet/bin/
+examples/dotnet/obj/
