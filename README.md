@@ -4,6 +4,10 @@
 
 An Antigravity plugin and Linux CLI for pair programming with Codex and Claude Code. One agent edits a temporary Git snapshot, tests run locally, and the other agent reviews the patch. You decide whether to apply it.
 
+## 0.3.0 • اختيار الموديلات لكل مشروع
+
+راجع [دليل المعاينة والإعداد والتراجع](PROFILES.md) أولاً. تحتاج أوامر الملف الشخصي إلى المشغّل الجديد. يحتفظ المثبّت بالإضافة المسجلة سابقًا. استخدم CLI مباشرة إلى حين تحديث تعريفات أوامر Antigravity. افتراضيًا يظل اختيار الموديلات القديم فعالًا حتى تختار ملفًا أو تفعّل السياسة المحلية. استخدم `team-task debate "Design a SQL Server ERD" --profile auto --dry-run` من جذر مشروع Git نظيف لمراجعة الطلبات دون تشغيل الموديلات.
+
 ## 0.2.1 • ربط القرار باسم دالة
 
 لو فيه أكتر من دالة في ملف واحد، اربط القرار الخاص بدالة باسمها الدقيق من الفهرس. سيب القواعد العامة مرتبطة بالملف كله. لتحديث المشغّل استخدم `git pull --ff-only && bash setup.sh --install` من نسخة AI-Orchestrator. أوامر الذاكرة بتشتغل من جذر المشروع المستهدف وهو نظيف.

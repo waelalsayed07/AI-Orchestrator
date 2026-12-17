@@ -155,8 +155,8 @@ check_spec() {
   [ -z "${CLAUDE_ALLOW_BIG:-}" ] || return 0
   bytes=$(printf %s "$1" | wc -c | tr -d ' ')
   steps=$(grep -cE '^[0-9]+\. ' <<<"$1" || true)
-  if [ "$bytes" -gt 5000 ] || [ "$steps" -gt 4 ]; then
-    die2 "spec too big (${bytes} bytes, ${steps} numbered steps; max 5000 / 4). Split it into one spec per outcome (orchestrate-feature skill), or set CLAUDE_ALLOW_BIG=1."
+  if [ "$bytes" -gt "${TEAM_SPEC_BYTES:-5000}" ] || [ "$steps" -gt 4 ]; then
+    die2 "spec too big (${bytes} bytes, ${steps} numbered steps; max ${TEAM_SPEC_BYTES:-5000} / 4). Split it into one spec per outcome (orchestrate-feature skill), or set CLAUDE_ALLOW_BIG=1."
   fi
 }
 
@@ -278,7 +278,7 @@ READ_ONLY=(Read Glob Grep "Bash(git diff*)" "Bash(git log *)" "Bash(git show *)"
 STREAM_JQ='
   . as $line | (try fromjson catch null) as $j
   | if ($j | type) != "object" then "R" + $line
-    elif $j.type == "system" then (if $j.subtype == "init" then "L● model " + ($j.model // "?") else empty end)
+    elif $j.type == "system" then (if $j.subtype == "init" then "M" + (($j.model // "") | tostring | @json) else empty end)
     elif $j.type == "assistant" then
       ($j.message.content // [])[]? | select(.type == "tool_use") | select(.name != "StructuredOutput")
       | (.input // {}) as $i
@@ -291,7 +291,24 @@ STREAM_JQ='
     else empty end'
 
 invoke() {  # invoke PROMPT: runs Claude with the globals set by the caller
-  local kind line
+  local kind line init_model=null
+  if [[ -n ${TEAM_CLAUDE_TIER:-} ]]; then
+    TIER=$TEAM_CLAUDE_TIER
+    MODEL=${TEAM_CLAUDE_MODEL:?}
+    EFFORT=${TEAM_CLAUDE_EFFORT:?}
+    BUDGET=${TEAM_CLAUDE_CAP:?}
+    R_REASON="explicit team-task policy"
+    # Do not downgrade an explicit model or silently bypass the existing auto-build cap.
+    if [[ $MODE == build ]]; then
+      if [[ -n ${CLAUDE_AUTO_MAX:-} ]] && (( $(tier_rank "$TIER") > $(tier_rank "$CLAUDE_AUTO_MAX") )); then
+        die2 'Profile exceeds CLAUDE_AUTO_MAX. Select a lower profile.'
+      fi
+      if [[ $TIER == build && $(budget_state) == tight ]]; then
+        die2 'Daily Claude budget is tight. Select a lower profile.'
+      fi
+      EXTRA_ARGS=(--permission-mode acceptEdits)
+    fi
+  fi
   live_log "▶ ${MODE^^}  $MODEL (tier: $TIER, effort: $EFFORT, cap: \$$BUDGET) [$(basename "${ROOT:-$PWD}")]${R_REASON:+ - $R_REASON}"
   : >"$OUT"
   set +e
@@ -309,7 +326,15 @@ invoke() {  # invoke PROMPT: runs Claude with the globals set by the caller
   | jq -Rr --unbuffered "$STREAM_JQ" \
   | while IFS= read -r line; do
       kind=${line:0:1}; line=${line:1}
-      if [ "$kind" = L ]; then live_log "$line"; else printf '%s\n' "$line" >"$OUT"; fi
+      case "$kind" in
+        L) live_log "$line" ;;
+        M) init_model=$line; live_log "● model $(jq -r . <<<"$line")" ;;
+        R) if [[ "$init_model" != null ]] && jq -e 'type=="object"' >/dev/null 2>&1 <<<"$line"; then
+             jq -c --argjson init "$init_model" '. + {team_init_model:$init}' <<<"$line" >"$OUT"
+           else
+             printf '%s\n' "$line" >"$OUT"
+           fi ;;
+      esac
     done
   RC=${PIPESTATUS[0]}
   set -e
@@ -317,6 +342,11 @@ invoke() {  # invoke PROMPT: runs Claude with the globals set by the caller
 
 finish() {  # finish RESULT_JSON EXIT: log it, add today's spend, print it, exit
   local sum
+  local telemetry
+  telemetry=$(jq -c '{reported_models:((.modelUsage // {}) | keys),
+    init_model:(.team_init_model // null),
+    usage:((.usage // {}) | {input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens})}' "$OUT")
+  set -- "$(jq -c --argjson meta "$telemetry" '. + $meta' <<<"$1")" "$2"
   ledger_add "$1"
   sum=$(jq -r --arg model "$MODEL" '
     (if (.status == "done" or .status == "approve") then "✓" else "✗" end) + " " + (.status // "error") + "  " + $model
@@ -510,6 +540,9 @@ cmd_ask() {
   if [ $deep = 1 ]; then read_only_session general medium "$budget" "$effort" "$resume"
   else read_only_session quick low "$budget" "$effort" "$resume"; fi
   SCHEMA=ask.schema.json; CONTRACT=ask.md
+  if [[ ${TEAM_DEBATE:-} == 1 ]]; then
+    SCHEMA=debate.schema.json; CONTRACT=debate.md
+  fi
   find_claude
   prepare_runs ask
   invoke "QUESTION: $q"

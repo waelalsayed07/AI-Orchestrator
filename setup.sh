@@ -6,6 +6,7 @@ export PATH="$HOME/.local/bin:$HOME/.codex/bin:$HOME/.agy/bin:$HOME/.antigravity
 if [[ ${1:-} == --test ]]; then
   chmod u+x bin/team-task
   bash tests/offline.sh
+  python3 -B tests/profiles.py
   exit
 fi
 if [[ $EUID == 0 ]]; then echo 'Run as an unprivileged development user.' >&2; exit 1; fi
@@ -14,6 +15,7 @@ if [[ ${1:-} != --connect && ${1:-} != --install ]]; then echo 'Use --test, --do
 for dep in git python3 jq curl bash tar; do command -v "$dep" >/dev/null || { echo "Missing $dep. Ask your server administrator to install it."; exit 1; }; done
 chmod u+x bin/team-task
 bash tests/offline.sh > /dev/null
+python3 -B tests/profiles.py
 printf 'Offline tests passed. Linux user: %s\n' "$(whoami)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

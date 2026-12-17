@@ -9,4 +9,6 @@ Use the AI-Orchestrator workflow for this explicit command. In the terminal at t
 
 Run team-task review RUN_ID for a TESTED or REVIEWED run. Use a literal validated ID from team-task status.
 
+With team-task 0.3.0+, pass explicit leading --profile auto|economy|balanced|premium|legacy, --dry-run, --codex-model, --claude-model, --codex-effort, --claude-effort and --timeout as validated separate CLI arguments, never as task text. Leave absent options unset. A profile never changes --mode, writer, scope, permissions or apply policy. For --dry-run only show the plan, do not call AI providers or proceed. Distinguish requested settings from observed runtime evidence. Report unknown runtime values as unknown.
+
 Answer in Egyptian Arabic unless asked otherwise. Distinguish executed actions from suggested steps.

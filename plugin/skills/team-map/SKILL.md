@@ -9,4 +9,6 @@ Use the AI-Orchestrator workflow for this explicit command. In the terminal at t
 
 Run team-task map "QUESTION" with the supplied question or ask for entry points, module responsibilities, data flow, external dependencies, evidence by file and gaps. Do not execute project code. Separate evidence from assumptions.
 
+With team-task 0.3.0+, pass explicit leading --profile auto|economy|balanced|premium|legacy, --dry-run, --codex-model, --claude-model, --codex-effort, --claude-effort and --timeout as validated separate CLI arguments, never as task text. Leave absent options unset. A profile never changes --mode, writer, scope, permissions or apply policy. For --dry-run only show the plan, do not call AI providers or proceed. Distinguish requested settings from observed runtime evidence. Report unknown runtime values as unknown.
+
 Answer in Egyptian Arabic unless asked otherwise. Distinguish executed actions from suggested steps.

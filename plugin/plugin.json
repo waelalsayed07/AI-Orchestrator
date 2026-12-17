@@ -2,7 +2,7 @@
   "name": "ai-orchestrator",
   "displayName": "AI-Orchestrator",
   "description": "Antigravity coordinates Codex and Claude Code with one writer, independent review and project-specific handoffs.",
-  "version": "0.1.3",
+  "version": "0.3.0",
   "author": {"name":"Alsayed Labs"},
   "suggestedPrompts": ["/team-status", "/team-map Trace the entry points of this project", "/codex-teacher Explain the first test"]
 }
